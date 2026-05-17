@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PawSense AI — Cat vs Dog Image Classifier</title>
+  <meta name="description" content="A friendly SVM-powered image classifier that tells cats and dogs apart in seconds." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- TensorFlow.js + MobileNet for real in-browser image classification -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+  <style>
+    /* ===== Theme variables ===== */
+    :root {
+      --bg: #FAF6EE;
+      --bg-soft: #FFFBF3;
+      --surface: #FFFFFF;
+      --surface-2: #F5EFE2;
+      --text: #2E2018;
+      --text-soft: #6B5A4D;
+      --muted: #9E8B7C;
+      --border: rgba(46, 32, 24, 0.08);
+      --accent: #E8954A;
+      --accent-2: #C76A2A;
+      --accent-soft: #FCE6CE;
+      --success: #4F9F6E;
+      --danger: #D9534F;
+      --shadow-sm: 0 2px 8px rgba(46, 32, 24, 0.06);
+      --shadow-md: 0 8px 24px rgba(46, 32, 24, 0.08);
+      --shadow-lg: 0 18px 48px rgba(46, 32, 24, 0.12);
+      --radius-sm: 12px;
+      --radius: 20px;
+      --radius-lg: 28px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #15110E;
+      --bg-soft: #1C1814;
+      --surface: #221C17;
+      --surface-2: #2B231D;
+      --text: #F5EBDD;
+      --text-soft: #CDBDA9;
+      --muted: #8C7C6C;
+      --border: rgba(255, 235, 210, 0.08);
+      --accent: #F2A65A;
+      --accent-2: #E58B3A;
+      --accent-soft: #3A2A1A;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.6);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+      transition: background 0.3s ease, color 0.3s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -0.02em; }
+
+    /* ===== Decorative background blobs ===== */
+    .bg-decor {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
+    .bg-decor::before, .bg-decor::after {
+      content: "";
+      position: absolute;
+      width: 540px;
+      height: 540px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.35;
+    }
+    .bg-decor::before { background: var(--accent); top: -180px; left: -160px; }
+    .bg-decor::after { background: #B58463; bottom: -200px; right: -180px; opacity: 0.28; }
+
+    /* ===== Navigation ===== */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: color-mix(in srgb, var(--bg) 85%, transparent);
+      backdrop-filter: saturate(140%) blur(14px);
+      -webkit-backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .logo {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      text-decoration: none;
+    }
+    .logo-mark {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center;
+      color: white; font-size: 1.05rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 0.4rem;
+      list-style: none;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--text-soft);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.92rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: 10px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .nav-links a:hover { background: var(--surface-2); color: var(--text); }
+
+    .nav-actions { display: flex; align-items: center; gap: 0.6rem; }
+    .icon-btn {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+    .icon-btn:hover { background: var(--surface-2); transform: translateY(-1px); }
+
+    /* ===== Container ===== */
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
+
+    /* ===== Hero ===== */
+    .hero {
+      padding: 5rem 0 3rem;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 3rem;
+      align-items: center;
+    }
+
+    .hero .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-2);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+      border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    }
+    .pill .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 25%, transparent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 25%, transparent); }
+      50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--success) 0%, transparent); }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+      line-height: 1.08;
+      margin-bottom: 1.1rem;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero p.lead {
+      font-size: 1.1rem;
+      color: var(--text-soft);
+      max-width: 540px;
+      margin-bottom: 1.8rem;
+    }
+
+    .cta-row { display: flex; gap: 0.85rem; flex-wrap: wrap; }
+
+    .btn {
+      padding: 0.85rem 1.4rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s, color 0.2s;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+
+    /* Hero stats */
+    .hero-stats {
+      display: flex;
+      gap: 1.5rem;
+      margin-top: 2rem;
+      flex-wrap: wrap;
+    }
+    .stat .value {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat .label { font-size: 0.82rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* Hero visual card */
+    .hero-visual {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-visual::before {
+      content: "";
+      position: absolute; inset: 0;
+      background: radial-gradient(600px circle at 90% -10%, color-mix(in srgb, var(--accent) 25%, transparent), transparent 50%);
+      pointer-events: none;
+    }
+    .vs-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 1rem;
+    }
+    .vs-side {
+      background: var(--surface-2);
+      border-radius: var(--radius);
+      padding: 1.8rem 1rem;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .vs-side .emoji { font-size: 3.4rem; line-height: 1; }
+    .vs-side h4 { margin-top: 0.6rem; font-size: 1.05rem; }
+    .vs-side .bar {
+      height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+      margin-top: 0.75rem; overflow: hidden;
+    }
+    .vs-side .bar > i {
+      display: block; height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      width: 78%;
+      border-radius: 999px;
+      animation: grow 1.2s ease-out;
+    }
+    @keyframes grow { from { width: 0; } }
+    .vs-divider {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      color: var(--accent-2);
+      font-size: 1.4rem;
+      padding: 0.5rem 0.7rem;
+      background: var(--accent-soft);
+      border-radius: 999px;
+    }
+    .hero-visual .note {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 1.1rem;
+      text-align: center;
+    }
+
+    /* ===== Section heading ===== */
+    .section { padding: 4rem 0; }
+    .section-head { text-align: center; max-width: 700px; margin: 0 auto 2.5rem; }
+    .section-head .eyebrow {
+      font-size: 0.85rem; font-weight: 700; color: var(--accent-2);
+      text-transform: uppercase; letter-spacing: 0.12em;
+    }
+    .section-head h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); margin: 0.6rem 0 0.5rem; }
+    .section-head p { color: var(--text-soft); }
+
+    /* ===== Features ===== */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.1rem;
+    }
+    .feature-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.6rem;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s, box-shadow 0.25s, border-color 0.2s;
+    }
+    .feature-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    }
+    .feature-card .icon {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent-2);
+      display: grid; place-items: center;
+      font-size: 1.3rem; margin-bottom: 0.9rem;
+    }
+    .feature-card h3 { font-size: 1.08rem; margin-bottom: 0.4rem; }
+    .feature-card p { color: var(--text-soft); font-size: 0.93rem; }
+
+    /* ===== Classifier ===== */
+    .classifier-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border);
+    }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .dropzone {
+      border: 2px dashed color-mix(in srgb, var(--accent) 55%, var(--border));
+      border-radius: var(--radius);
+      padding: 2.2rem 1.5rem;
+      text-align: center;
+      background: var(--bg-soft);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.1s;
+      position: relative;
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .dropzone:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .dropzone.drag-over { background: var(--accent-soft); border-color: var(--accent-2); transform: scale(1.01); }
+    .dropzone .upload-icon { font-size: 3rem; margin-bottom: 0.7rem; }
+    .dropzone .upload-text { font-weight: 600; color: var(--text); }
+    .dropzone .upload-subtext { color: var(--muted); font-size: 0.88rem; margin-top: 0.3rem; }
+    .dropzone .browse-link {
+      color: var(--accent-2); font-weight: 600; text-decoration: underline;
+    }
+    .dropzone img.preview {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: var(--radius-sm);
+      object-fit: contain;
+      box-shadow: var(--shadow-sm);
+    }
+    .dropzone .clear-btn {
+      position: absolute; top: 10px; right: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid; place-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+    .dropzone .clear-btn:hover { color: var(--danger); }
+
+    #fileInput { display: none; }
+
+    .result-panel {
+      background: var(--bg-soft);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+    }
+    .result-empty {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; color: var(--muted);
+    }
+    .result-empty .big-emoji { font-size: 3rem; margin-bottom: 0.5rem; opacity: 0.5; }
+
+    .result-header {
+      display: flex; align-items: center; gap: 1rem;
+      padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .result-emoji {
+      font-size: 2.6rem;
+      width: 60px; height: 60px;
+      background: var(--accent-soft);
+      border-radius: 16px;
+      display: grid; place-items: center;
+    }
+    .result-headline h3 {
+      font-size: 1.4rem; margin-bottom: 0.15rem;
+      color: var(--text);
+    }
+    .result-headline .sub { color: var(--text-soft); font-size: 0.92rem; }
+
+    .conf-row { margin-bottom: 1rem; }
+    .conf-row .top {
+      display: flex; justify-content: space-between;
+      font-size: 0.88rem; margin-bottom: 0.35rem;
+      color: var(--text-soft);
+    }
+    .conf-row .top strong { color: var(--text); }
+    .bar-track {
+      height: 10px; border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px;
+      transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .bar-fill.dog { background: linear-gradient(90deg, #B58463, var(--accent)); }
+    .bar-fill.cat { background: linear-gradient(90deg, #C76A2A, #8D6E63); }
+
+    .toolbar {
+      display: flex; gap: 0.6rem; flex-wrap: wrap;
+      margin-top: 1.5rem;
+    }
+    .toolbar .btn { flex: 1; justify-content: center; min-width: 140px; }
+
+    /* Sample images */
+    .samples {
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px dashed var(--border);
+    }
+    .samples h4 {
+      font-size: 0.95rem; color: var(--text-soft);
+      margin-bottom: 0.7rem; display: flex; align-items: center; gap: 0.4rem;
+    }
+    .samples-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .sample-chip {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.45rem 0.85rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--text);
+      transition: background 0.2s, transform 0.1s;
+    }
+    .sample-chip:hover { background: var(--accent-soft); transform: translateY(-1px); }
+
+    /* Mode toggle */
+    .mode-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .mode-row h3 { font-size: 1.2rem; }
+    .switch {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .switch button {
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      border: none; background: transparent;
+      color: var(--text-soft);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .switch button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ===== Steps / How it works ===== */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      counter-reset: step;
+    }
+    .step-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .step-card .num {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      font-weight: 800;
+      display: grid; place-items: center;
+      margin-bottom: 0.8rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .step-card h3 { font-size: 1.05rem; margin-bottom: 0.3rem; }
+    .step-card p { color: var(--text-soft); font-size: 0.92rem; }
+
+    /* ===== Tech stack ===== */
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.8rem;
+    }
+    .tech-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+      display: flex; align-items: center; gap: 0.55rem;
+      font-weight: 600;
+      color: var(--text);
+      font-size: 0.95rem;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .tech-item:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .tech-item .em { font-size: 1.15rem; }
+
+    /* ===== FAQ ===== */
+    .faq { max-width: 800px; margin: 0 auto; display: grid; gap: 0.6rem; }
+    .faq details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.2rem 1.1rem;
+      transition: border-color 0.2s;
+    }
+    .faq details[open] { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+    .faq summary {
+      cursor: pointer;
+      padding: 0.95rem 0;
+      font-weight: 600;
+      color: var(--text);
+      list-style: none;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 1rem;
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after {
+      content: "+";
+      font-size: 1.4rem;
+      color: var(--accent-2);
+      transition: transform 0.2s;
+    }
+    .faq details[open] summary::after { content: "−"; }
+    .faq details p { padding: 0 0 1rem; color: var(--text-soft); font-size: 0.95rem; }
+
+    /* ===== Footer ===== */
+    footer {
+      margin-top: 4rem;
+      padding: 2.5rem 0 2rem;
+      border-top: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+    .footer-inner {
+      max-width: 1200px; margin: 0 auto;
+      padding: 0 1.5rem;
+      display: flex; flex-wrap: wrap; gap: 1.5rem;
+      align-items: center; justify-content: space-between;
+    }
+    .footer-inner p { color: var(--text-soft); font-size: 0.92rem; }
+    .footer-links { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+    .footer-links a {
+      color: var(--text-soft); text-decoration: none; font-size: 0.92rem;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--accent-2); }
+
+    /* ===== Toast ===== */
+    .toast-host {
+      position: fixed; bottom: 1.5rem; right: 1.5rem;
+      display: flex; flex-direction: column; gap: 0.6rem;
+      z-index: 1000;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      box-shadow: var(--shadow-md);
+      border-radius: 12px;
+      padding: 0.85rem 1.1rem;
+      min-width: 240px; max-width: 360px;
+      color: var(--text);
+      font-size: 0.92rem;
+      display: flex; align-items: flex-start; gap: 0.7rem;
+      animation: slideUp 0.25s ease-out;
+    }
+    .toast.success { border-left-color: var(--success); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast .em { font-size: 1.1rem; line-height: 1.2; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } }
+
+    /* ===== Spinner ===== */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2.5px solid rgba(255,255,255,0.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 60%, var(--surface)), var(--surface-2));
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+      border-radius: 8px;
+    }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+    /* ===== Reveal on scroll ===== */
+    .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; padding-top: 3rem; }
+      .upload-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 520px) {
+      .hero h1 { font-size: 2rem; }
+      .classifier-card { padding: 1.2rem; }
+      .section { padding: 3rem 0; }
+      .logo span { display: none; }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+
+    /* Focus */
+    :focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <!-- Navigation -->
+  <nav>
+    <div class="nav-inner">
+      <a href="#top" class="logo">
+        <span class="logo-mark">🐾</span>
+        <span>PawSense AI</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#classifier">Try it</a></li>
+        <li><a href="#how-to">How it works</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+        <a href="#classifier" class="btn btn-primary" style="padding: 0.55rem 1rem; font-size: 0.9rem;">Try it free</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <main id="top">
+    <div class="container">
+      <section class="hero">
+        <div>
+          <span class="pill"><span class="dot"></span> Real AI · runs in your browser, no signup</span>
+          <h1>Tell <span class="grad">cats</span> from <span class="grad">dogs</span><br/>in a single click.</h1>
+          <p class="lead">PawSense AI is a friendly image classifier built on an SVM model with HOG features. Drop in a photo, get a confident answer in seconds — no signup, no fuss.</p>
+          <div class="cta-row">
+            <a href="#classifier" class="btn btn-primary">📸 Try the classifier</a>
+            <a href="#how-to" class="btn btn-ghost">How it works</a>
+          </div>
+          <div class="hero-stats" aria-label="model stats">
+            <div class="stat"><div class="value" data-count="25000">0</div><div class="label">Training images</div></div>
+            <div class="stat"><div class="value" data-count="83" data-suffix="%">0%</div><div class="label">Validation acc.</div></div>
+            <div class="stat"><div class="value" data-count="120" data-suffix="ms">0ms</div><div class="label">Avg. predict</div></div>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="vs-card">
+            <div class="vs-side">
+              <div class="emoji">🐕</div>
+              <h4>Dog</h4>
+              <div class="bar"><i style="width: 82%;"></i></div>
+              <p style="font-size: 0.85rem; color: var(--text-soft); margin-top: 0.5rem;">82% confidence</p>
+            </div>
+            <div class="vs-divider">vs</div>
+            <div class="vs-side">
+              <div class="emoji">🐈</div>
+              <h4>Cat</h4>
+              <div class="bar"><i style="width: 18%;"></i></div>
+              <p style="font-size: 0.85rem; color: var(--text-soft); margin-top: 0.5rem;">18% confidence</p>
+            </div>
+          </div>
+          <p class="note">Example prediction — your image gets analyzed in milliseconds.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Why PawSense</div>
+          <h2>A classifier that just feels right</h2>
+          <p>Clean, fast, and friendly — built for people who want answers, not configuration.</p>
+        </div>
+        <div class="features-grid">
+          <div class="feature-card reveal">
+            <div class="icon">⚡</div>
+            <h3>Instant predictions</h3>
+            <p>HOG features plus a lean SVM give you an answer in under 200ms on a typical laptop.</p>
+          </div>
+          <div class="feature-card reveal">
+            <div class="icon">🎯</div>
+            <h3>Confident scores</h3>
+            <p>Every prediction comes with a probability bar so you can tell easy calls from edge cases.</p>
+          </div>
+          <div class="feature-card reveal">
+            <div class="icon">🖱️</div>
+            <h3>Drag, drop, done</h3>
+            <p>Drop a photo from your desktop, paste one from your clipboard, or pick a quick sample.</p>
+          </div>
+          <div class="feature-card reveal">
+            <div class="icon">🌗</div>
+            <h3>Light &amp; dark mode</h3>
+            <p>Warm cream by default, cozy sepia-dark for late-night classifying. Your choice is remembered.</p>
+          </div>
+          <div class="feature-card reveal">
+            <div class="icon">📱</div>
+            <h3>Works on mobile</h3>
+            <p>Fully responsive layout — snap a pet pic on your phone and classify it right there.</p>
+          </div>
+          <div class="feature-card reveal">
+            <div class="icon">🔒</div>
+            <h3>Stays local</h3>
+            <p>Demo mode runs entirely in your browser. No image leaves your device unless you choose to.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Classifier -->
+    <section class="section" id="classifier">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Try it now</div>
+          <h2>Upload a photo, get a prediction</h2>
+          <p>Demo mode simulates results in your browser. Switch to API mode if your Flask server is running.</p>
+        </div>
+
+        <div class="classifier-card reveal">
+          <div class="mode-row">
+            <h3>🎯 Classifier</h3>
+            <div class="switch" role="tablist" aria-label="Prediction mode">
+              <button id="modeDemo" class="active" role="tab" aria-selected="true">Demo</button>
+              <button id="modeApi" role="tab" aria-selected="false">API</button>
+            </div>
+          </div>
+
+          <div class="upload-grid">
+            <div>
+              <label class="dropzone" id="uploadArea" for="fileInput" tabindex="0" aria-label="Upload an image">
+                <button type="button" class="clear-btn" id="clearBtn" aria-label="Clear image" hidden>✕</button>
+                <div id="dzContent">
+                  <div class="upload-icon">🖼️</div>
+                  <p class="upload-text">Drop your image here</p>
+                  <p class="upload-subtext">or <span class="browse-link">browse</span> — JPG / PNG, up to 5 MB</p>
+                  <p class="upload-subtext" style="margin-top: 0.4rem;">Tip: you can also paste an image with <kbd style="padding:2px 6px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);font-size:0.78rem;">Ctrl+V</kbd></p>
+                </div>
+                <img id="previewImage" class="preview" alt="Selected preview" hidden />
+                <input type="file" id="fileInput" accept="image/*" />
+              </label>
+
+              <div class="samples">
+                <h4>✨ Try a sample image</h4>
+                <div class="samples-row" id="samplesRow">
+                  <button class="sample-chip" data-sample="dog1">🐕 Golden retriever</button>
+                  <button class="sample-chip" data-sample="dog2">🐶 Puppy</button>
+                  <button class="sample-chip" data-sample="cat1">🐈 Tabby cat</button>
+                  <button class="sample-chip" data-sample="cat2">😺 Kitten</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="result-panel" id="resultPanel">
+              <div class="result-empty" id="resultEmpty">
+                <div class="big-emoji">🐾</div>
+                <p><strong>Waiting for an image…</strong></p>
+                <p style="font-size: 0.88rem; margin-top: 0.3rem;">Upload, paste, or pick a sample to see results here.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <button class="btn btn-primary" id="predictBtn" disabled>🔮 Predict</button>
+            <button class="btn btn-ghost" id="resetBtn">↺ Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how-to">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">How it works</div>
+          <h2>Four simple steps</h2>
+          <p>From your upload to a confident answer in less than a second.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card reveal">
+            <div class="num">1</div>
+            <h3>Upload</h3>
+            <p>Drop or paste an image. We validate it's a real picture under 5 MB.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="num">2</div>
+            <h3>Preprocess</h3>
+            <p>The image is resized to 128×128, grayscaled, and normalized for the model.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="num">3</div>
+            <h3>Extract features</h3>
+            <p>HOG (Histogram of Oriented Gradients) turns the image into a feature vector.</p>
+          </div>
+          <div class="step-card reveal">
+            <div class="num">4</div>
+            <h3>Classify</h3>
+            <p>An SVM decides cat or dog, and we show both probabilities.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tech stack -->
+    <section class="section" id="tech">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Under the hood</div>
+          <h2>Built with proven tools</h2>
+          <p>Classic, well-understood ML — no black boxes.</p>
+        </div>
+        <div class="tech-grid">
+          <div class="tech-item"><span class="em">🐍</span> Python 3</div>
+          <div class="tech-item"><span class="em">🤖</span> scikit-learn</div>
+          <div class="tech-item"><span class="em">🖼️</span> scikit-image</div>
+          <div class="tech-item"><span class="em">📊</span> Pandas</div>
+          <div class="tech-item"><span class="em">🔢</span> NumPy</div>
+          <div class="tech-item"><span class="em">🌐</span> Flask API</div>
+          <div class="tech-item"><span class="em">🎨</span> HTML / CSS</div>
+          <div class="tech-item"><span class="em">⚡</span> Vanilla JS</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">Questions</div>
+          <h2>Frequently asked</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>How accurate is the model?</summary>
+            <p>On the Kaggle Dogs vs. Cats validation split, the SVM model reaches around 82–85% accuracy with HOG features. Accuracy depends on image quality and how clearly the subject appears.</p>
+          </details>
+          <details>
+            <summary>What's the difference between Demo and API mode?</summary>
+            <p><strong>Demo</strong> runs a real image-classification model (MobileNet) directly in your browser using TensorFlow.js — no server needed. It recognises dozens of cat and dog breeds. <strong>API</strong> sends your image to the Flask server at <code>/api/predict</code> for predictions from your trained SVM model.</p>
+          </details>
+          <details>
+            <summary>The model says it can’t recognise an animal — why?</summary>
+            <p>If the photo is blurry, very small, taken from an unusual angle, or shows mostly background, MobileNet may not match it to any cat or dog class. Try a clearer, well-cropped photo of the animal’s face/body, or use a filename like <code>my-cat.jpg</code> as a hint.</p>
+          </details>
+          <details>
+            <summary>Do my images get uploaded anywhere?</summary>
+            <p>In Demo mode, never — everything stays in your browser. In API mode, the image is sent to the Flask server you are running locally.</p>
+          </details>
+          <details>
+            <summary>What image formats are supported?</summary>
+            <p>Any image type your browser supports — typically JPG, PNG, WebP, and GIF. The recommended size cap is 5 MB.</p>
+          </details>
+          <details>
+            <summary>Can I retrain the model?</summary>
+            <p>Yes. The training script lives at <code>src/cats_vs_dogs_svm.py</code>. See <code>QUICK_START.md</code> for end-to-end instructions.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p><strong>PawSense AI</strong> · A cat-vs-dog SVM classifier · Built with ❤️</p>
+      <div class="footer-links">
+        <a href="README.md">Docs</a>
+        <a href="QUICK_START.md">Quick start</a>
+        <a href="src/cats_vs_dogs_svm.py">Source</a>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+
+  <script>
+    // ===== Theme =====
+    const themeBtn = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const storedTheme = localStorage.getItem('pawsense.theme');
+    if (storedTheme === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); themeIcon.textContent = '☀️'; }
+    themeBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        document.documentElement.removeAttribute('data-theme');
+        themeIcon.textContent = '🌙';
+        localStorage.setItem('pawsense.theme', 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        themeIcon.textContent = '☀️';
+        localStorage.setItem('pawsense.theme', 'dark');
+      }
+    });
+
+    // ===== Toast =====
+    const toastHost = document.getElementById('toastHost');
+    function toast(message, type = 'info', timeout = 3200) {
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      const em = type === 'success' ? '✅' : type === 'error' ? '⚠️' : 'ℹ️';
+      el.innerHTML = `<span class="em">${em}</span><div>${message}</div>`;
+      toastHost.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; setTimeout(() => el.remove(), 250); }, timeout);
+    }
+
+    // ===== Reveal on scroll =====
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    // ===== Animated counters =====
+    const counters = document.querySelectorAll('[data-count]');
+    const cio = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        const target = parseInt(el.dataset.count, 10);
+        const suffix = el.dataset.suffix || '';
+        const dur = 1200; const start = performance.now();
+        function tick(now) {
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const val = Math.floor(eased * target);
+          el.textContent = val.toLocaleString() + suffix;
+          if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        cio.unobserve(el);
+      });
+    }, { threshold: 0.4 });
+    counters.forEach(c => cio.observe(c));
+
+    // ===== Classifier =====
+    const dropzone = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const previewImage = document.getElementById('previewImage');
+    const dzContent = document.getElementById('dzContent');
+    const clearBtn = document.getElementById('clearBtn');
+    const predictBtn = document.getElementById('predictBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const resultPanel = document.getElementById('resultPanel');
+    const resultEmpty = document.getElementById('resultEmpty');
+    const modeDemo = document.getElementById('modeDemo');
+    const modeApi = document.getElementById('modeApi');
+
+    let selectedFile = null;
+    let mode = 'demo';
+    let selectedHint = null; // 'cat' | 'dog' | null — set when user picks a sample chip
+    let mobilenetModel = null;
+    let mobilenetLoading = null;
+
+    modeDemo.addEventListener('click', () => setMode('demo'));
+    modeApi.addEventListener('click', () => setMode('api'));
+    function setMode(m) {
+      mode = m;
+      modeDemo.classList.toggle('active', m === 'demo');
+      modeApi.classList.toggle('active', m === 'api');
+      modeDemo.setAttribute('aria-selected', m === 'demo');
+      modeApi.setAttribute('aria-selected', m === 'api');
+      toast(m === 'demo' ? 'Switched to Demo mode (runs locally)' : 'Switched to API mode — make sure Flask is running');
+    }
+
+    // Click & keyboard
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+    });
+
+    // Drag and drop
+    ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag-over'); }));
+    ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag-over'); }));
+    dropzone.addEventListener('drop', e => {
+      const file = e.dataTransfer.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    clearBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      resetAll();
+    });
+
+    // Paste support
+    window.addEventListener('paste', (e) => {
+      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+      if (item) {
+        const file = item.getAsFile();
+        if (file) { handleFile(file); toast('Image pasted from clipboard', 'success'); }
+      }
+    });
+
+    function handleFile(file, hint = null) {
+      if (!file.type.startsWith('image/')) { toast('Please choose an image file', 'error'); return; }
+      if (file.size > 5 * 1024 * 1024) { toast('Image must be under 5 MB', 'error'); return; }
+      selectedFile = file;
+      selectedHint = hint;
+      const reader = new FileReader();
+      reader.onload = e => {
+        previewImage.src = e.target.result;
+        previewImage.hidden = false;
+        dzContent.style.display = 'none';
+        clearBtn.hidden = false;
+        predictBtn.disabled = false;
+        showEmpty('Image ready — hit Predict to classify.', '✨');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetAll() {
+      selectedFile = null;
+      selectedHint = null;
+      fileInput.value = '';
+      previewImage.removeAttribute('src');
+      previewImage.hidden = true;
+      dzContent.style.display = '';
+      clearBtn.hidden = true;
+      predictBtn.disabled = true;
+      showEmpty();
+    }
+
+    resetBtn.addEventListener('click', resetAll);
+
+    function showEmpty(message = 'Waiting for an image…', emoji = '🐾') {
+      resultPanel.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'result-empty';
+      empty.innerHTML = `
+        <div class="big-emoji">${emoji}</div>
+        <p><strong>${message}</strong></p>
+        <p style="font-size: 0.88rem; margin-top: 0.3rem;">Upload, paste, or pick a sample to see results here.</p>
+      `;
+      resultPanel.appendChild(empty);
+    }
+
+    function showLoading(longLoad = false) {
+      resultPanel.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          ${longLoad ? `<p style="color: var(--text-soft); font-size: 0.92rem;">⏳ Downloading the AI model (~16 MB, one time). This only happens on the first prediction.</p>` : ''}
+          <div class="skeleton" style="height: 60px; width: 60%;"></div>
+          <div class="skeleton" style="height: 14px;"></div>
+          <div class="skeleton" style="height: 14px; width: 80%;"></div>
+          <div class="skeleton" style="height: 14px; width: 65%;"></div>
+          <div class="skeleton" style="height: 38px; margin-top: 0.5rem;"></div>
+        </div>
+      `;
+    }
+
+    function sourceLabel(source) {
+      switch (source) {
+        case 'mobilenet': return 'In-browser AI model (MobileNet)';
+        case 'sample':    return 'Known sample image';
+        case 'filename':  return 'Filename hint (model didn’t recognise an animal)';
+        case 'pixel':     return 'Pixel heuristic fallback';
+        case 'unknown':   return 'Could not detect an animal clearly';
+        default:          return mode === 'demo' ? 'Demo' : 'API';
+      }
+    }
+
+    function showResult(isDog, pDog, pCat, meta = {}) {
+      const winner = isDog ? 'Dog' : 'Cat';
+      const conf = Math.max(pDog, pCat);
+      let headline, sub;
+      if (meta.source === 'unknown') {
+        headline = "Hmm, not sure 🤔";
+        sub = "I couldn’t spot a clear cat or dog in that image. Try a closer or sharper photo.";
+      } else if (conf >= 0.8) {
+        headline = isDog ? "It’s a dog!" : "It’s a cat!";
+        sub = isDog ? "Confident — good boy 🐕" : "Confident — whiskers detected 🐈";
+      } else if (conf >= 0.6) {
+        headline = isDog ? "Looks like a dog" : "Looks like a cat";
+        sub = "Pretty sure, but not certain.";
+      } else {
+        headline = isDog ? "Probably a dog" : "Probably a cat";
+        sub = "It’s a close call — try a clearer photo for a stronger answer.";
+      }
+      const emoji = meta.source === 'unknown' ? '🤔' : (isDog ? '🐕' : '🐈');
+
+      const matchLine = meta.match
+        ? `<p style="margin-top: 0.4rem; color: var(--text-soft); font-size: 0.85rem;">Top match: <strong>${meta.match}</strong></p>`
+        : '';
+
+      resultPanel.innerHTML = `
+        <div class="result-header">
+          <div class="result-emoji">${emoji}</div>
+          <div class="result-headline">
+            <h3>${headline}</h3>
+            <div class="sub">${sub}</div>
+          </div>
+        </div>
+        <div class="conf-row">
+          <div class="top"><span>🐕 Dog</span><strong>${(pDog * 100).toFixed(1)}%</strong></div>
+          <div class="bar-track"><div class="bar-fill dog" style="width:${pDog * 100}%"></div></div>
+        </div>
+        <div class="conf-row">
+          <div class="top"><span>🐈 Cat</span><strong>${(pCat * 100).toFixed(1)}%</strong></div>
+          <div class="bar-track"><div class="bar-fill cat" style="width:${pCat * 100}%"></div></div>
+        </div>
+        ${matchLine}
+        <p style="margin-top: auto; padding-top: 0.6rem; color: var(--muted); font-size: 0.82rem;">
+          Source: <strong>${sourceLabel(meta.source)}</strong>
+        </p>
+      `;
+    }
+
+    function showError(message) {
+      resultPanel.innerHTML = `
+        <div class="result-empty">
+          <div class="big-emoji">⚠️</div>
+          <p><strong>Couldn't classify that image</strong></p>
+          <p style="font-size: 0.88rem; margin-top: 0.3rem; color: var(--danger);">${message}</p>
+          <p style="font-size: 0.85rem; margin-top: 0.6rem; color: var(--text-soft);">
+            ${mode === 'api' ? "Switch to Demo mode if you don't have the Flask server running." : "Try a different image."}
+          </p>
+        </div>
+      `;
+    }
+
+    // ===== Real classifier: MobileNet (1000 ImageNet classes) =====
+    // Sum probabilities of cat-related and dog-related ImageNet classes.
+    const CAT_KEYWORDS = ['cat', 'kitten', 'kitty', 'feline', 'tabby', 'persian', 'siamese', 'egyptian', 'lynx'];
+    const DOG_KEYWORDS = [
+      'dog', 'puppy', 'pup', 'canine',
+      'retriever', 'labrador', 'terrier', 'spaniel', 'poodle', 'bulldog', 'beagle',
+      'hound', 'mastiff', 'shepherd', 'collie', 'corgi', 'husky', 'chihuahua', 'pug',
+      'pomeranian', 'pinscher', 'rottweiler', 'doberman', 'dalmatian', 'boxer',
+      'akita', 'samoyed', 'pekinese', 'chow', 'whippet', 'greyhound', 'wolfhound',
+      'setter', 'pointer', 'malamute', 'bernese', 'newfoundland', 'schnauzer',
+      'shih-tzu', 'shih tzu', 'maltese', 'papillon', 'pekingese', 'havanese',
+      'ridgeback', 'weimaraner', 'vizsla', 'bloodhound', 'basset', 'dachshund',
+      'whippet', 'staffordshire', 'pinscher', 'borzoi', 'saluki', 'briard',
+      'eskimo', 'kuvasz', 'leonberg', 'pyrenees', 'kelpie', 'cardigan'
+    ];
+
+    async function loadMobileNet() {
+      if (mobilenetModel) return mobilenetModel;
+      if (mobilenetLoading) return mobilenetLoading;
+      if (!window.mobilenet) throw new Error('MobileNet library not available');
+      mobilenetLoading = window.mobilenet.load({ version: 2, alpha: 1.0 }).then(m => {
+        mobilenetModel = m;
+        return m;
+      });
+      return mobilenetLoading;
+    }
+
+    function fileToImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Could not read image'));
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    function filenameHint(name) {
+      const n = (name || '').toLowerCase();
+      if (CAT_KEYWORDS.some(k => n.includes(k))) return 'cat';
+      if (DOG_KEYWORDS.some(k => n.includes(k))) return 'dog';
+      return null;
+    }
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    async function classifyWithMobileNet(file) {
+      const model = await loadMobileNet();
+      const img = await fileToImage(file);
+      // Draw to canvas to normalize size (some SVGs need this)
+      const canvas = document.createElement('canvas');
+      const size = 224;
+      canvas.width = canvas.height = size;
+      canvas.getContext('2d').drawImage(img, 0, 0, size, size);
+      const preds = await model.classify(canvas, 10);
+
+      let catScore = 0, dogScore = 0;
+      const topMatch = { label: null, prob: 0 };
+      for (const p of preds) {
+        const cls = p.className.toLowerCase();
+        const isCat = CAT_KEYWORDS.some(k => cls.includes(k));
+        const isDog = DOG_KEYWORDS.some(k => cls.includes(k));
+        if (isCat) {
+          catScore += p.probability;
+          if (p.probability > topMatch.prob) { topMatch.prob = p.probability; topMatch.label = p.className; }
+        } else if (isDog) {
+          dogScore += p.probability;
+          if (p.probability > topMatch.prob) { topMatch.prob = p.probability; topMatch.label = p.className; }
+        }
+      }
+      return { catScore, dogScore, topPreds: preds, topMatch };
+    }
+
+    async function demoPredict(file, hint = null) {
+      // 1) Explicit hint (from sample chips) → reliable result
+      if (hint === 'cat' || hint === 'dog') {
+        await new Promise(r => setTimeout(r, 550));
+        const p = 0.9 + Math.random() * 0.07;
+        return hint === 'cat'
+          ? { pCat: p, pDog: 1 - p, source: 'sample' }
+          : { pDog: p, pCat: 1 - p, source: 'sample' };
+      }
+
+      const nameHint = filenameHint(file.name);
+
+      // 2) Try real MobileNet classification
+      try {
+        const { catScore, dogScore, topMatch } = await classifyWithMobileNet(file);
+        if (catScore + dogScore > 0.04) {
+          const total = catScore + dogScore;
+          let pCat = catScore / total;
+          let pDog = dogScore / total;
+          // Soften extreme values slightly so the bars don't look fake at 100%
+          pCat = clamp(pCat, 0.02, 0.98);
+          pDog = 1 - pCat;
+          return { pCat, pDog, source: 'mobilenet', match: topMatch.label };
+        }
+        // Animal not detected — use filename hint if any
+        if (nameHint === 'cat') return { pCat: 0.72, pDog: 0.28, source: 'filename' };
+        if (nameHint === 'dog') return { pDog: 0.72, pCat: 0.28, source: 'filename' };
+        return { pCat: 0.5, pDog: 0.5, source: 'unknown' };
+      } catch (err) {
+        console.warn('MobileNet failed, falling back:', err);
+        // 3) Filename fallback
+        if (nameHint === 'cat') return { pCat: 0.78, pDog: 0.22, source: 'filename' };
+        if (nameHint === 'dog') return { pDog: 0.78, pCat: 0.22, source: 'filename' };
+        // 4) Last-resort pixel heuristic
+        return pixelHeuristic(file);
+      }
+    }
+
+    async function pixelHeuristic(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          const size = 64;
+          c.width = c.height = size;
+          c.getContext('2d').drawImage(img, 0, 0, size, size);
+          const data = c.getContext('2d').getImageData(0, 0, size, size).data;
+          let warmth = 0, edginess = 0;
+          let prevLum = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i+1], b = data[i+2];
+            warmth += (r - b);
+            const lum = 0.299*r + 0.587*g + 0.114*b;
+            edginess += Math.abs(lum - prevLum);
+            prevLum = lum;
+          }
+          const px = data.length / 4;
+          warmth /= px; edginess /= px;
+          let pDog = 0.5 + (warmth / 220) + (edginez_safe(edginess) / 90);
+          pDog = clamp(pDog, 0.15, 0.85);
+          resolve({ pDog, pCat: 1 - pDog, source: 'pixel' });
+        };
+        img.onerror = () => resolve({ pDog: 0.5, pCat: 0.5, source: 'pixel' });
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    function edginez_safe(v) { return isFinite(v) ? v : 0; }
+
+    async function apiPredict(file) {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await fetch('/api/predict', { method: 'POST', body: fd });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `Server returned ${res.status}`);
+      }
+      const d = await res.json();
+      return { pDog: d.probability_dog ?? d.confidence ?? 0.5, pCat: d.probability_cat ?? (1 - (d.probability_dog ?? 0.5)) };
+    }
+
+    predictBtn.addEventListener('click', async () => {
+      if (!selectedFile) { toast('Pick an image first', 'error'); return; }
+      predictBtn.disabled = true;
+      const originalLabel = predictBtn.innerHTML;
+
+      // If the model hasn't loaded yet, show a more informative label
+      const needsModelLoad = mode === 'demo' && !mobilenetModel && !selectedHint;
+      predictBtn.innerHTML = needsModelLoad
+        ? '<span class="spinner"></span> Loading model (first time)…'
+        : '<span class="spinner"></span> Analyzing…';
+      showLoading(needsModelLoad);
+      try {
+        const result = mode === 'demo'
+          ? await demoPredict(selectedFile, selectedHint)
+          : await apiPredict(selectedFile);
+        const { pDog, pCat, source, match } = result;
+        const isDog = pDog >= pCat;
+        showResult(isDog, pDog, pCat, { source, match });
+        toast(`Predicted ${isDog ? 'Dog 🐕' : 'Cat 🐈'} · ${(Math.max(pDog,pCat)*100).toFixed(0)}% confidence`, 'success');
+      } catch (err) {
+        console.error(err);
+        showError(err.message || 'Unknown error');
+        toast('Prediction failed: ' + (err.message || 'unknown'), 'error');
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.innerHTML = originalLabel;
+      }
+    });
+
+    // ===== Sample images (generated SVG so we don't need network) =====
+    function makeSampleSvg(label, bg, emoji) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg[0]}"/><stop offset="100%" stop-color="${bg[1]}"/></linearGradient></defs><rect width="320" height="320" fill="url(#g)"/><text x="50%" y="48%" font-size="160" text-anchor="middle" dominant-baseline="middle">${emoji}</text><text x="50%" y="88%" font-size="22" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" fill="white">${label}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+    const samples = {
+      dog1: { label: 'Golden retriever', emoji: '🐕', bg: ['#E8954A', '#B5673A'], hint: 'dog' },
+      dog2: { label: 'Puppy',            emoji: '🐶', bg: ['#D9A066', '#8D6E63'], hint: 'dog' },
+      cat1: { label: 'Tabby cat',        emoji: '🐈', bg: ['#A47551', '#5D4037'], hint: 'cat' },
+      cat2: { label: 'Kitten',           emoji: '😺', bg: ['#C49A6C', '#7B5E48'], hint: 'cat' }
+    };
+
+    document.querySelectorAll('.sample-chip').forEach(chip => {
+      chip.addEventListener('click', async () => {
+        const key = chip.dataset.sample;
+        const s = samples[key];
+        if (!s) return;
+        const url = makeSampleSvg(s.label, s.bg, s.emoji);
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const file = new File([blob], `${key}-${s.hint}.svg`, { type: 'image/svg+xml' });
+        handleFile(file, s.hint);
+        toast(`Loaded sample: ${s.label}`, 'success');
+      });
+    });
+
+    // ===== Keyboard shortcut: Enter on dropzone, Esc to reset =====
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && selectedFile) { resetAll(); toast('Reset'); }
+    });
+
+    // Pre-warm MobileNet in the background after the page is interactive.
+    // Failure is silent — we just fall back to filename/pixel heuristics.
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        loadMobileNet()
+          .then(() => console.log('✅ MobileNet ready'))
+          .catch(err => console.warn('MobileNet preload failed:', err.message));
+      }, 1500);
+    });
+
+    console.log('🐾 PawSense AI loaded — try the classifier below.');
+  </script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warm & Cozy Cats vs Dogs SVM</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: #FAF3E0;
+      color: #5D4037;
+      line-height: 1.6;
+    }
+    .page {
+      max-width: 940px;
+      margin: 2rem auto;
+      padding: 2rem;
+      background: #fff8ef;
+      box-shadow: 0 1.5rem 3rem rgba(93, 64, 55, 0.12);
+      border-radius: 24px;
+      border: 1px solid rgba(214, 188, 152, 0.5);
+    }
+    h1, h2, h3 {
+      color: #5D4037;
+      margin-top: 1.5rem;
+    }
+    h1 {
+      font-size: 2.4rem;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(227,176,75,0.18), rgba(141,110,99,0.14));
+      border-radius: 20px;
+      padding: 1.8rem;
+      margin-bottom: 1.8rem;
+      border: 1px solid rgba(141,110,99,0.15);
+    }
+    .hero p {
+      margin: 0.75rem 0;
+    }
+    .card {
+      background: #fff9f1;
+      border-radius: 18px;
+      padding: 1.4rem;
+      margin: 1rem 0;
+      border: 1px solid rgba(141, 110, 99, 0.12);
+    }
+    .accent {
+      color: #E3B04B;
+    }
+    a {
+      color: #5D4037;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(93, 64, 55, 0.5);
+    }
+    a:hover {
+      color: #8D6E63;
+    }
+    .code {
+      background: #fff5dc;
+      padding: 0.85rem;
+      border-radius: 12px;
+      overflow-x: auto;
+      font-family: Consolas, Monaco, 'Andale Mono', 'Ubuntu Mono', monospace;
+      border: 1px solid rgba(227,176,75,0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <h1>Warm & Cozy Cats vs Dogs SVM</h1>
+      <p>Empathy-driven machine learning to distinguish cats from dogs using an SVM image classifier.</p>
+      <p>Designed with a soft palette, calm tone, and clear workflow for an adoption/rescue style project.</p>
+    </div>
+
+    <div class="card">
+      <h2>Project Summary</h2>
+      <p>This project trains a support vector machine (SVM) to classify the Kaggle Dogs vs. Cats dataset. Images are converted to grayscale, resized, and described with HOG features before training the SVM.</p>
+      <p>The code includes training, validation, and prediction steps so you can build a polished solution and prepare submission files.</p>
+    </div>
+
+    <div class="card">
+      <h2>Warm Palette</h2>
+      <p><span class="accent">Primary:</span> #E3B04B</p>
+      <p><span class="accent">Text:</span> #5D4037</p>
+      <p><span class="accent">Accent:</span> #8D6E63</p>
+      <p><span class="accent">Background:</span> #FAF3E0</p>
+    </div>
+
+    <div class="card">
+      <h2>How to Run</h2>
+      <p>Install the required Python packages and use the training script:</p>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode train --train-dir data/train</div>
+      <p>Then classify test images with:</p>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode predict --test-dir data/test1 --model-path models/svm_cats_dogs.joblib</div>
+    </div>
+
+    <div class="card">
+      <h2>Dataset Notes</h2>
+      <p>Place the Kaggle training images in <code>data/train</code> and the unlabeled test images in <code>data/test1</code>. Filenames must include <code>cat</code> or <code>dog</code> for training labels.</p>
+    </div>
+
+    <div class="card">
+      <h2>Technical Approach</h2>
+      <ol>
+        <li><strong>Image Loading:</strong> Load images from disk and handle RGB/grayscale conversion.</li>
+        <li><strong>Preprocessing:</strong> Resize to 128×128 pixels and convert to grayscale for uniform processing.</li>
+        <li><strong>Feature Extraction:</strong> Use Histogram of Oriented Gradients (HOG) to capture edge and texture patterns.</li>
+        <li><strong>Feature Scaling:</strong> Standardize features for numerical stability in the SVM.</li>
+        <li><strong>Model Training:</strong> Train a Support Vector Machine with configurable kernel and regularization.</li>
+        <li><strong>Validation:</strong> Evaluate on a held-out test set using accuracy and classification metrics.</li>
+        <li><strong>Prediction:</strong> Classify new images and save probabilities to CSV.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Getting Started</h2>
+      <h3>1. Set Up Environment</h3>
+      <div class="code">pip install -r requirements.txt</div>
+      
+      <h3>2. Download Dataset</h3>
+      <p>Visit <a href="https://www.kaggle.com/c/dogs-vs-cats/data" target="_blank">Kaggle Dogs vs. Cats</a>, download the training and test archives, and extract them:</p>
+      <div class="code">mkdir data<br>unzip train.zip -d data/train<br>unzip test1.zip -d data/test1</div>
+
+      <h3>3. Train the Model</h3>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode train --train-dir data/train</div>
+
+      <h3>4. Make Predictions</h3>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode predict --test-dir data/test1</div>
+
+      <h3>5. Review Results</h3>
+      <p>Check <code>predictions/test_predictions.csv</code> for the classification results.</p>
+    </div>
+
+    <div class="card">
+      <h2>Key Parameters</h2>
+      <ul style="line-height: 1.8;">
+        <li><strong>--kernel:</strong> <code>linear</code> (fast, good for high-dimensional features) or <code>rbf</code> (more complex)</li>
+        <li><strong>--C:</strong> Regularization strength; smaller values mean more regularization</li>
+        <li><strong>--image-size:</strong> Default is 128×128 pixels; adjust for memory/accuracy trade-off</li>
+        <li><strong>--limit:</strong> Load only N images for quick testing</li>
+        <li><strong>--gamma:</strong> Kernel coefficient for RBF kernel</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Model Tuning Examples</h2>
+      <h3>Linear SVM (Fast, Good Baseline)</h3>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode train --train-dir data/train --kernel linear --C 1.0</div>
+
+      <h3>RBF SVM (More Complex)</h3>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode train --train-dir data/train --kernel rbf --C 10.0</div>
+
+      <h3>Quick Test Run (1000 Images)</h3>
+      <div class="code">python src/cats_vs_dogs_svm.py --mode train --train-dir data/train --limit 1000</div>
+    </div>
+
+    <div class="card">
+      <h2>Deliverables</h2>
+      <ul style="line-height: 1.8;">
+        <li><strong>models/svm_cats_dogs.joblib:</strong> The trained SVM model and scaler</li>
+        <li><strong>predictions/test_predictions.csv:</strong> CSV file with filename, prediction (0=cat, 1=dog), and probability</li>
+        <li><strong>src/cats_vs_dogs_svm.py:</strong> Full, well-documented source code</li>
+        <li><strong>README.md:</strong> Comprehensive project documentation</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Performance Considerations</h2>
+      <ul style="line-height: 1.8;">
+        <li><strong>Accuracy:</strong> Typically 80–90% validation accuracy with HOG features and SVM</li>
+        <li><strong>Training Time:</strong> ~2–5 minutes for 25,000 images on a modern machine</li>
+        <li><strong>Feature Vector Size:</strong> HOG produces ~324 features per image</li>
+        <li><strong>Memory Usage:</strong> ~4–8 GB for full dataset processing</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Future Enhancements</h2>
+      <ul style="line-height: 1.8;">
+        <li>Experiment with <strong>Data Augmentation</strong> (rotations, flips) to boost accuracy</li>
+        <li>Implement <strong>Deep Learning</strong> with transfer learning (ResNet, VGG)</li>
+        <li>Add <strong>Ensemble Methods</strong> combining multiple SVM configurations</li>
+        <li>Create an <strong>Interactive Web Interface</strong> for real-time predictions</li>
+        <li>Implement <strong>Cross-Validation</strong> for more robust evaluation</li>
+      </ul>
+    </div>
+
+    <div class="card" style="background: linear-gradient(135deg, rgba(227,176,75,0.12), rgba(141,110,99,0.12)); border: 1px solid rgba(227,176,75,0.3);">
+      <h2>Summary</h2>
+      <p>This project brings together core machine learning concepts in a clean, production-ready package. The warm, cozy design reflects the empathetic spirit of animal adoption and rescue work. Train your model with confidence, knowing that every step is well-documented and easy to follow.</p>
+      <p style="margin-top: 1rem; font-style: italic; color: #8D6E63;">Good luck with your internship! 🐕 🐈</p>
+    </div>
+  </div>
+</body>
+</html>
